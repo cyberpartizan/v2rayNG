@@ -204,6 +204,7 @@
 
 
     <string name="subscription_updater_job_tips">任務將在背景執行，通知中會顯示進度資訊。</string>
+    <string name="subscription_update_waits_for_vpn">正在下載連結。關閉 VPN 後清單才會更新。</string>
     <string name="title_pref_auto_test_after_update_subscription">更新訂閱後自動測試</string>
     <string name="summary_pref_auto_test_after_update_subscription">自動測試需要較長時間。</string>
     <string name="title_pref_auto_remove_invalid_after_test">測試後自動刪除無效設定</string>
@@ -363,6 +364,7 @@
     <string name="action_update_subscriptions">更新訂閱</string>
     <string name="sub_setting_remarks">備註</string>
     <string name="sub_setting_url">URL（可選）</string>
+    <string name="sub_setting_config_links">設定檔連結（每行一個）</string>
     <string name="sub_setting_user_agent" translatable="false">User Agent</string>
     <string name="sub_setting_request_headers">請求標頭（JSON 格式）</string>
     <string name="sub_setting_filter">備註篩選條件（正規表示式）</string>

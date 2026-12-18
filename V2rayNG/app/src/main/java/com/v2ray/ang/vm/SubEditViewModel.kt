@@ -2,6 +2,7 @@ package com.v2ray.ang.vm
 
 import android.app.Application
 import android.text.TextUtils
+import android.webkit.URLUtil
 import androidx.lifecycle.viewModelScope
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
@@ -18,10 +19,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-internal enum class SubscriptionEditError { Url, Interval }
+internal enum class SubscriptionEditError { Url, ConfigLinks, Interval }
+
+internal fun SubscriptionItem.accepts(link: String): Boolean =
+    Utils.isValidUrl(link) && (allowInsecureUrl || Utils.isValidSubUrl(link))
+
+/** Unlike [accepts] alone, needs http or https, because nothing else can be downloaded. */
+internal fun SubscriptionItem.hasInvalidConfigLink(): Boolean =
+    configLinkList().any { !accepts(it) || !(URLUtil.isHttpUrl(it) || URLUtil.isHttpsUrl(it)) }
 
 internal fun SubscriptionItem.invalidSettings(): SubscriptionEditError? = when {
-    url.isNotEmpty() && (!Utils.isValidUrl(url) || (!allowInsecureUrl && !Utils.isValidSubUrl(url))) -> SubscriptionEditError.Url
+    url.isNotEmpty() && !accepts(url) -> SubscriptionEditError.Url
+    hasInvalidConfigLink() -> SubscriptionEditError.ConfigLinks
     autoUpdate && updateInterval < AppConfig.SUBSCRIPTION_MIN_INTERVAL_MINUTES -> SubscriptionEditError.Interval
     else -> null
 }
@@ -48,14 +57,17 @@ class SubEditViewModel(application: Application) : BaseViewModel(application) {
     }
 
     fun loadSubscription(subId: String): SubscriptionItem {
-        return MmkvManager.decodeSubscription(subId) ?: SubscriptionItem()
+        return MmkvManager.decodeSubscription(subId)
+            ?: SubscriptionItem(autoUpdate = true, updateInterval = SubscriptionUpdater.defaultInterval())
     }
 
     fun saveSubscription(editSubId: String, subItem: SubscriptionItem) {
         if (TextUtils.isEmpty(subItem.remarks) || subItem.invalidSettings() != null) return
 
-        MmkvManager.encodeSubscription(editSubId, subItem)
-        SubscriptionUpdater.syncOne(subId = editSubId)
+        // A new group needs its ID here, otherwise its timer is not scheduled until the next app start.
+        val subId = if (subItem.hasConfigLinks()) editSubId.ifEmpty { Utils.getUuid() } else editSubId
+        MmkvManager.encodeSubscription(subId, subItem)
+        SubscriptionUpdater.syncOne(subId = subId)
         SettingsChangeManager.makeSetupGroupTab()
         toastSuccess(R.string.toast_success)
         viewModelScope.launch {

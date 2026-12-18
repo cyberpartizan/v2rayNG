@@ -1,6 +1,7 @@
 package com.v2ray.ang.vm
 
 import android.app.Application
+import androidx.lifecycle.viewModelScope
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.SubscriptionUpdateMessage
@@ -13,13 +14,14 @@ import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class SubscriptionUpdateViewModel(application: Application) : BaseViewModel(application) {
 
     fun getUpdatableSubscriptions(): List<SubscriptionCache> {
         return MmkvManager.decodeSubscriptions()
-            .filter { it.subscription.enabled && it.subscription.url.isNotEmpty() }
+            .filter { it.subscription.enabled && it.subscription.hasUpdateSource() }
     }
 
     fun updateSubscriptionsOnly(
@@ -43,7 +45,11 @@ class SubscriptionUpdateViewModel(application: Application) : BaseViewModel(appl
                     }
                 }
 
+                if (result.backgroundCount > 0) toastBackgroundUpdate(hasConfigLinks = true)
                 when {
+                    // The progress of these groups is in the notification; skipped groups add nothing to that.
+                    result.backgroundCount > 0 && result.successCount + result.failureCount == 0 -> Unit
+
                     result.successCount + result.failureCount + result.skipCount == 0 ->
                         toast(R.string.title_update_subscription_no_subscription)
 
@@ -97,7 +103,18 @@ class SubscriptionUpdateViewModel(application: Application) : BaseViewModel(appl
             SubscriptionUpdateMessage(AppConfig.MSG_SUB_UPDATE_START, false, subIds)
         )
 
-        toast(R.string.subscription_updater_job_tips)
+        viewModelScope.launch {
+            toastBackgroundUpdate(
+                hasConfigLinks = withContext(Dispatchers.IO) {
+                    subIds.any { MmkvManager.decodeSubscription(it)?.hasConfigLinks() == true }
+                }
+            )
+        }
         onUpdated?.invoke()
+    }
+
+    private suspend fun toastBackgroundUpdate(hasConfigLinks: Boolean) {
+        val waits = hasConfigLinks && MessageHelper.isCoreStarted(app)
+        toast(if (waits) R.string.subscription_update_waits_for_vpn else R.string.subscription_updater_job_tips)
     }
 }

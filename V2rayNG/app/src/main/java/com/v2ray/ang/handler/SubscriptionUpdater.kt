@@ -43,7 +43,7 @@ object SubscriptionUpdater {
             }
 
         MmkvManager.decodeSubscriptions()
-            .filter { it.subscription.autoUpdate && it.subscription.url.isNotEmpty() }
+            .filter { it.subscription.autoUpdate && it.subscription.hasUpdateSource() }
             .forEach { sub ->
                 scheduleOne(
                     context = context,
@@ -69,6 +69,23 @@ object SubscriptionUpdater {
         )
     }
 
+    /** The interval of new groups in minutes, from the app settings. */
+    fun defaultInterval(): Long =
+        (MmkvManager.decodeSettingsString(AppConfig.PREF_SUBSCRIPTION_UPDATE_INTERVAL)
+            ?: AppConfig.DEFAULT_SUBSCRIPTION_UPDATE_INTERVAL).toLong()
+
+    /** Moves the groups that still use the [old] default interval to the [new] one. Other intervals were set by hand. */
+    fun changeDefaultInterval(old: Long, new: Long) {
+        if (old == new) return
+        MmkvManager.decodeSubscriptions()
+            .filter { it.subscription.autoUpdate && it.subscription.updateInterval == old }
+            .forEach {
+                it.subscription.updateInterval = new
+                MmkvManager.encodeSubscription(it.guid, it.subscription)
+                syncOne(subId = it.guid)
+            }
+    }
+
     /**
      * Cancel the auto-update task for a single subscription.
      * Call from: when a subscription is deleted.
@@ -87,6 +104,19 @@ object SubscriptionUpdater {
         subItem.lastUpdated = System.currentTimeMillis()
         MmkvManager.encodeSubscription(subId, subItem)
         syncOne(context, subId)
+    }
+
+    /**
+     * Starts the service to finish updates that waited for the core to stop. The service asks again
+     * whether it stopped. If Android refuses the start, they stay saved for the next attempt.
+     */
+    fun resumeWaiting(context: Context) {
+        if (MmkvManager.decodeWaitingGroups().isEmpty()) return
+        // No group to update: the service finishes waiting updates after every request.
+        MessageHelper.sendMsg2SubscriptionService(
+            context,
+            SubscriptionUpdateMessage(AppConfig.MSG_SUB_UPDATE_START, true, emptyList())
+        )
     }
 
     // -------------------------------------------------------------------------
@@ -108,8 +138,9 @@ object SubscriptionUpdater {
             return
         }
 
-        if (subItem.url.isEmpty()) {
-            LogUtil.i(AppConfig.TAG, "SubscriptionUpdater: url isEmpty for ${subItem.remarks}, skip")
+        if (!subItem.hasUpdateSource()) {
+            cancelOne(context, subId)
+            LogUtil.i(AppConfig.TAG, "SubscriptionUpdater: no URL or config links for ${subItem.remarks}, cancelled")
             return
         }
 

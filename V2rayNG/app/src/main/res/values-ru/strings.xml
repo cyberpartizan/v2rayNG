@@ -204,6 +204,7 @@
 
 
     <string name="subscription_updater_job_tips">Задача будет выполняться в фоновом режиме, информация о ходе выполнения будет отображаться в уведомлении.</string>
+    <string name="subscription_update_waits_for_vpn">Ссылки загружаются. Список изменится после отключения VPN.</string>
     <string name="title_pref_auto_test_after_update_subscription">Автопроверка после обновления подписки</string>
     <string name="summary_pref_auto_test_after_update_subscription">Автоматическая проверка занимает много времени.</string>
     <string name="title_pref_auto_remove_invalid_after_test">Автоудаление нерабочих профилей после проверки</string>
@@ -363,6 +364,7 @@
     <string name="action_update_subscriptions">Обновить подписки</string>
     <string name="sub_setting_remarks">Название</string>
     <string name="sub_setting_url">URL (необязательно)</string>
+    <string name="sub_setting_config_links">Ссылки на профили (по одной в строке)</string>
     <string name="sub_setting_user_agent" translatable="false">User Agent</string>
     <string name="sub_setting_request_headers">Заголовки запроса (формат JSON)</string>
     <string name="sub_setting_filter">Фильтр названий (регулярное выражение)</string>
